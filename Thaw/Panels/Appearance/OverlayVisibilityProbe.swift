@@ -32,7 +32,8 @@ enum OverlayVisibilityProbe {
             else { return nil }
             let alpha = (info[kCGWindowAlpha] as? Double).map { String(format: "%.2f", $0) } ?? "?"
             let owner = info[kCGWindowOwnerName] as? String ?? "?"
-            let name = info[kCGWindowName] as? String ?? ""
+            // Other apps' window titles can be private, such as tab titles; only the system's own names are kept.
+            let name = owner == "Window Server" ? info[kCGWindowName] as? String ?? "" : ""
             let touches = layer == 0 && bounds.minY <= top + barHeight + 1 ? " touchesBar" : ""
             return "\(layer) a=\(alpha) \(owner) '\(name)' \(Int(bounds.minX)),\(Int(bounds.minY)) \(Int(bounds.width))x\(Int(bounds.height))\(touches)"
         }
