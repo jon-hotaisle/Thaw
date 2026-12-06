@@ -145,7 +145,24 @@ final class MenuBarOverlayPanel: NSPanel, @unchecked Sendable {
     /// Updates alphaValue from cachedIsMenuBarHiddenBySystem and isMissionControlActive.
     private func updateAlphaForMenuBarVisibility() {
         let isHidden = cachedIsMenuBarHiddenBySystem || isMissionControlActive
+        if alphaValue != (isHidden ? 0 : 1) {
+            OverlayVisibilityProbe.log(
+                "alpha -> \(isHidden ? 0 : 1) (hiddenBySystem: \(cachedIsMenuBarHiddenBySystem), missionControl: \(isMissionControlActive))",
+                screen: owningScreen,
+                panel: self
+            )
+        }
         alphaValue = isHidden ? 0 : 1
+    }
+
+    /// Logs the top of the display now and after macOS has had time to fade in its own bar.
+    private func probeAfterChange(_ reason: String) {
+        OverlayVisibilityProbe.log(reason, screen: owningScreen, panel: self)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(800))
+            guard let self else { return }
+            OverlayVisibilityProbe.log("\(reason) +800ms", screen: owningScreen, panel: self)
+        }
     }
 
     private func configureCancellables() {
@@ -159,6 +176,7 @@ final class MenuBarOverlayPanel: NSPanel, @unchecked Sendable {
                 self?.isMissionControlActive = false
                 self?.needsShow = true
                 self?.schedulePostSwitchConfirmation()
+                self?.probeAfterChange("space changed")
             }
             .store(in: &c)
 
@@ -192,6 +210,7 @@ final class MenuBarOverlayPanel: NSPanel, @unchecked Sendable {
             guard let self else {
                 return
             }
+            probeAfterChange("front app changed")
             updateTaskContext.setTask(for: .applicationMenuFrame) { @MainActor [weak self] in
                 await Self.settleApplicationMenuFrame(
                     deadline: .now + .seconds(10),
@@ -416,6 +435,7 @@ final class MenuBarOverlayPanel: NSPanel, @unchecked Sendable {
         if !appState.menuBarManager.isMenuBarHiddenBySystem {
             alphaValue = 1
         }
+        probeAfterChange("shown")
     }
 
     /// Returns a Boolean value that indicates whether the panel is anchored
