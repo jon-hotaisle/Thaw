@@ -5,6 +5,7 @@
 //  Copyright (Thaw) © 2026 Toni Förster
 //  Licensed under the GNU GPLv3
 
+// swiftlint:disable file_length type_body_length
 import Algorithms
 import AsyncAlgorithms
 import Cocoa
@@ -253,6 +254,7 @@ final class MenuBarOverlayPanel: NSPanel {
             guard let self else { return }
             self.missionControlProbe.isActive = false
             self.needsShow = true
+            self.probeAfterChange("space changed")
             // Fullscreen transitions change bar presence mid-animation; recheck after settling.
             for delay in [Duration.zero, .milliseconds(400), .milliseconds(1200)] {
                 do {
@@ -307,6 +309,7 @@ final class MenuBarOverlayPanel: NSPanel {
         .removeDuplicates()
         .sink { [weak self] _ in
             self?.trackApplicationMenuFrame()
+            self?.probeAfterChange("front app changed")
         }
     }
 
@@ -420,6 +423,14 @@ final class MenuBarOverlayPanel: NSPanel {
     }
 
     private func applyVisibility() {
+        if alphaValue != (hasMenuBarToCover ? 1 : 0) {
+            let hiddenBySystem = appState?.menuBarManager.isMenuBarHiddenBySystem ?? false
+            OverlayVisibilityProbe.log(
+                "alpha -> \(hasMenuBarToCover ? 1 : 0) (hiddenBySystem: \(hiddenBySystem), missionControl: \(missionControlProbe.isActive), fullscreenSpace: \(showsFullscreenSpace))",
+                screen: owningScreen,
+                panel: self
+            )
+        }
         alphaValue = hasMenuBarToCover ? 1 : 0
         updateMissionControlProbePolling()
     }
@@ -477,6 +488,7 @@ final class MenuBarOverlayPanel: NSPanel {
         refreshApplicationMenuFrame()
         refreshSystemMenuBarPresence()
         applyVisibility()
+        probeAfterChange("shown")
     }
 
     /// Keep only the latest delayed show retry while Window Server geometry settles; success cancels it.
